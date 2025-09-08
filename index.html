@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Processor - Negative & Gamma Correction</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #121212 0%, #242424 100%);
+            min-height: 100vh;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: url('https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-blend-mode: overlay;
+            position: relative;
+        }
+        
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 95%;
+            background: rgba(18, 18, 18, 0.9);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(255, 122, 0, 0.15);
+            backdrop-filter: blur(10px);
+            color: #e0e0e0;
+            position: relative;
+            z-index: 1;
+            animation: fadeIn 0.8s ease-out forwards;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #ff7a00, #ff4d00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .upload-section {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .upload-area {
+            border: 3px dashed #ff7a00;
+            border-radius: 15px;
+            padding: 40px;
+            background: linear-gradient(45deg, rgba(255, 122, 0, 0.1), rgba(255, 77, 0, 0.1));
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            border-color: #ff4d00;
+            background: linear-gradient(45deg, rgba(255, 122, 0, 0.2), rgba(255, 77, 0, 0.2));
+            transform: translateY(-2px);
+        }
+
+        .upload-area.dragover {
+            border-color: #ff4d00;
+            background: linear-gradient(45deg, rgba(255, 122, 0, 0.3), rgba(255, 77, 0, 0.3));
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .upload-text {
+            color: #bbbbbb;
+            font-size: 1.1em;
+            margin-top: 10px;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(20, 20, 20, 0.7);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 122, 0, 0.3);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group label {
+            font-weight: bold;
+            color: #e0e0e0;
+        }
+
+        .gamma-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .gamma-btn {
+            padding: 10px 15px;
+            border: 2px solid #ff7a00;
+            background: #1a1a1a;
+            color: #ff7a00;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+
+        .gamma-btn:hover, .gamma-btn.active {
+            background: #ff7a00;
+            color: #1a1a1a;
+            transform: translateY(-2px);
+        }
+
+        .gamma-slider {
+            width: 200px;
+            margin: 0 10px;
+            accent-color: #ff7a00;
+        }
+
+        .gamma-value {
+            font-weight: bold;
+            color: #ff7a00;
+            min-width: 60px;
+        }
+
+        .process-buttons {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #ff7a00, #ff4d00);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #1a1a1a, #333333);
+            color: #ff7a00;
+            border: 1px solid #ff7a00;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .preview-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-top: 30px;
+        }
+
+        .preview-item {
+            text-align: center;
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 122, 0, 0.3);
+        }
+
+        .preview-item h3 {
+            color: #e0e0e0;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .preview-message {
+            padding: 30px 15px;
+            background: rgba(255, 122, 0, 0.1);
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-style: italic;
+            color: #ff7a00;
+        }
+        
+        .preview-item canvas {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 122, 0, 0.2);
+            image-rendering: -webkit-optimize-contrast; /* Untuk Chrome */
+            image-rendering: crisp-edges; /* Untuk Firefox */
+        }
+
+        .download-btn {
+            margin-top: 15px;
+        }
+        
+        /* Download toast notification */
+        .download-toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1a1a1a;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            display: none;
+            z-index: 1000;
+            border-left: 4px solid #ff7a00;
+            min-width: 250px;
+        }
+        
+        .download-toast.show {
+            display: block;
+            animation: toastIn 0.3s ease-out, toastOut 0.3s ease-out 2s forwards;
+        }
+        
+        .toast-content {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .toast-icon {
+            background: #ff7a00;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        .toast-message {
+            font-weight: 500;
+        }
+        
+        @keyframes toastIn {
+            from { opacity: 0; transform: translate(-50%, 20px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        
+        @keyframes toastOut {
+            from { opacity: 1; transform: translate(-50%, 0); }
+            to { opacity: 0; transform: translate(-50%, -20px); }
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+            }
+            
+            .gamma-buttons {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            .process-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .container {
+                width: 100%;
+                height: 100%;
+                border-radius: 0;
+                max-height: 100vh;
+            }
+            
+            body {
+                padding: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Image Processor</h1>
+        
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div style="font-size: 3em; margin-bottom: 15px;">📁</div>
+                <div><strong>Klik atau seret gambar ke sini</strong></div>
+                <div class="upload-text">Mendukung format: JPG, PNG, GIF, BMP</div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>Gamma Correction:</label>
+                <div class="gamma-buttons">
+                    <button class="gamma-btn" data-gamma="0.5">γ = 0.5</button>
+                    <button class="gamma-btn active" data-gamma="1.0">γ = 1.0</button>
+                    <button class="gamma-btn" data-gamma="2.0">γ = 2.0</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label>Custom Gamma:</label>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <input type="range" class="gamma-slider" id="gammaSlider" 
+                           min="0.1" max="3.0" step="0.1" value="1.0">
+                    <span class="gamma-value" id="gammaValue">1.0</span>
+                </div>
+            </div>
+
+            <div class="process-buttons">
+                <button class="btn btn-primary" id="processBtn" disabled>Proses Gambar</button>
+                <button class="btn btn-secondary" id="resetBtn" disabled>Reset</button>
+            </div>
+        </div>
+
+        <div class="preview-section" id="previewSection" style="display: none;">
+            <div class="preview-item">
+                <h3>🖼️ Gambar Asli</h3>
+                <canvas id="originalCanvas"></canvas>
+            </div>
+            
+            <div class="preview-item" id="negativePreview">
+                <h3>🔄 Negatif</h3>
+                <div id="previewMessage" class="preview-message">Klik tombol "Proses Gambar" untuk melihat hasil</div>
+                <canvas id="negativeCanvas"></canvas>
+                <a href="#" class="btn btn-primary download-btn" id="downloadNegative" disabled>
+                    Unduh Negatif
+                </a>
+            </div>
+            
+            <div class="preview-item" id="gammaPreview">
+                <h3>⚡ Gamma Correction</h3>
+                <canvas id="gammaCanvas"></canvas>
+                <a href="#" class="btn btn-primary download-btn" id="downloadGamma" disabled>
+                    Unduh Gamma
+                </a>
+            </div>
+            
+            <!-- Toast notification for download status -->
+            <div id="downloadToast" class="download-toast">
+                <div class="toast-content">
+                    <span class="toast-icon">✓</span>
+                    <span class="toast-message">Gambar berhasil diunduh!</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Prevent form submission and refresh
+        document.addEventListener('submit', function(e) {
+            e.preventDefault();
+            return false;
+        });
+        
+        let currentImage = null;
+        let currentGamma = 1.0;
+
+        // Background switcher
+        const backgrounds = [
+            'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
+            'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80',
+            'https://images.unsplash.com/photo-1504164996022-09080787b6b3?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80'
+        ];
+        
+        // Randomly select a background on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            const randomBg = backgrounds[Math.floor(Math.random() * backgrounds.length)];
+            document.body.style.backgroundImage = `url('${randomBg}')`;
+            
+            // Set initial state for canvases
+            negativeCanvas.style.display = 'none';
+            gammaCanvas.style.display = 'none';
+        });
+
+        // DOM elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const processBtn = document.getElementById('processBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const previewSection = document.getElementById('previewSection');
+        const gammaSlider = document.getElementById('gammaSlider');
+        const gammaValue = document.getElementById('gammaValue');
+        const gammaButtons = document.querySelectorAll('.gamma-btn');
+        const downloadNegative = document.getElementById('downloadNegative');
+        const downloadGamma = document.getElementById('downloadGamma');
+        
+        // Inisialisasi untuk mencegah refresh pada tombol download
+        downloadNegative.setAttribute('href', 'javascript:void(0);');
+        downloadGamma.setAttribute('href', 'javascript:void(0);');
+
+        // Canvas elements
+        const originalCanvas = document.getElementById('originalCanvas');
+        const negativeCanvas = document.getElementById('negativeCanvas');
+        const gammaCanvas = document.getElementById('gammaCanvas');
+        const originalCtx = originalCanvas.getContext('2d', { alpha: true });
+        const negativeCtx = negativeCanvas.getContext('2d', { alpha: true });
+        const gammaCtx = gammaCanvas.getContext('2d', { alpha: true });
+        
+        // Mengaktifkan kualitas rendering tinggi
+        originalCtx.imageSmoothingEnabled = true;
+        originalCtx.imageSmoothingQuality = 'high';
+        negativeCtx.imageSmoothingEnabled = true;
+        negativeCtx.imageSmoothingQuality = 'high';
+        gammaCtx.imageSmoothingEnabled = true;
+        gammaCtx.imageSmoothingQuality = 'high';
+
+        // Upload area events
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', handleDragOver);
+        uploadArea.addEventListener('dragleave', handleDragLeave);
+        uploadArea.addEventListener('drop', handleDrop);
+        fileInput.addEventListener('change', handleFileSelect);
+
+        // Control events
+        processBtn.addEventListener('click', processImage);
+        resetBtn.addEventListener('click', resetAll);
+        gammaSlider.addEventListener('input', updateGammaValue);
+        gammaButtons.forEach(btn => btn.addEventListener('click', setGammaPreset));
+        
+        // Prevent default behavior untuk download buttons
+        downloadNegative.addEventListener('click', function(e) {
+            e.preventDefault(); // Mencegah refresh halaman
+            e.stopPropagation(); // Menghentikan propagasi event
+            downloadCanvas(negativeCanvas, 'negative');
+            return false;
+        });
+        
+        downloadGamma.addEventListener('click', function(e) {
+            e.preventDefault(); // Mencegah refresh halaman
+            e.stopPropagation(); // Menghentikan propagasi event
+            downloadCanvas(gammaCanvas, 'gamma');
+            return false;
+        });
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                loadImage(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            if (e.target.files.length > 0) {
+                loadImage(e.target.files[0]);
+            }
+        }
+
+        function loadImage(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Mohon pilih file gambar yang valid!');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    currentImage = img;
+                    processBtn.disabled = false;
+                    resetBtn.disabled = false;
+                    
+                    // Show original image
+                    displayOriginalImage();
+                    
+                    // Menampilkan bagian preview setelah gambar berhasil diupload
+                    previewSection.style.display = 'grid';
+                    
+                    // Secara otomatis menampilkan bagian preview dengan gambar asli
+                    const previewMessage = document.getElementById('previewMessage');
+                    if (previewMessage) {
+                        previewMessage.style.display = 'none';
+                    }
+                };
+                // Memastikan data original tetap utuh
+                img.src = e.target.result;
+            };
+            // Menggunakan readAsArrayBuffer untuk menjaga kualitas
+            if (file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp') {
+                reader.readAsDataURL(file);
+            } else {
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function displayOriginalImage() {
+            // Menggunakan resolusi yang lebih tinggi untuk preview yang lebih baik
+            const maxWidth = 600;
+            const maxHeight = 600;
+            
+            let { width, height } = calculateDimensions(currentImage.width, currentImage.height, maxWidth, maxHeight);
+            
+            originalCanvas.width = width;
+            originalCanvas.height = height;
+            originalCtx.drawImage(currentImage, 0, 0, width, height);
+        }
+
+        function calculateDimensions(imgWidth, imgHeight, maxWidth, maxHeight) {
+            let width = imgWidth;
+            let height = imgHeight;
+
+            if (width > maxWidth) {
+                height = (height * maxWidth) / width;
+                width = maxWidth;
+            }
+
+            if (height > maxHeight) {
+                width = (width * maxHeight) / height;
+                height = maxHeight;
+            }
+
+            return { width: Math.round(width), height: Math.round(height) };
+        }
+
+        function updateGammaValue() {
+            currentGamma = parseFloat(gammaSlider.value);
+            gammaValue.textContent = currentGamma.toFixed(1);
+            
+            // Remove active class from preset buttons
+            gammaButtons.forEach(btn => btn.classList.remove('active'));
+        }
+
+        function setGammaPreset(e) {
+            const gamma = parseFloat(e.target.dataset.gamma);
+            currentGamma = gamma;
+            gammaSlider.value = gamma;
+            gammaValue.textContent = gamma.toFixed(1);
+            
+            // Update active button
+            gammaButtons.forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+        }
+
+        function processImage() {
+            if (!currentImage) return;
+
+            // Menggunakan resolusi yang lebih tinggi untuk hasil yang lebih baik
+            const maxWidth = 800;
+            const maxHeight = 800;
+            let { width, height } = calculateDimensions(currentImage.width, currentImage.height, maxWidth, maxHeight);
+
+            // Set canvas dimensions
+            negativeCanvas.width = width;
+            negativeCanvas.height = height;
+            gammaCanvas.width = width;
+            gammaCanvas.height = height;
+
+            // Draw original image to get image data
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d', { willReadFrequently: true, alpha: true });
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            
+            // Meningkatkan kualitas rendering
+            tempCtx.imageSmoothingEnabled = true;
+            tempCtx.imageSmoothingQuality = 'high';
+            
+            tempCtx.drawImage(currentImage, 0, 0, width, height);
+            
+            const imageData = tempCtx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+
+            // Create negative image
+            const negativeData = new ImageData(new Uint8ClampedArray(data), width, height);
+            for (let i = 0; i < negativeData.data.length; i += 4) {
+                negativeData.data[i] = 255 - data[i];     // Red
+                negativeData.data[i + 1] = 255 - data[i + 1]; // Green
+                negativeData.data[i + 2] = 255 - data[i + 2]; // Blue
+                // Alpha remains the same
+            }
+
+            // Create gamma corrected image
+            const gammaData = new ImageData(new Uint8ClampedArray(data), width, height);
+            for (let i = 0; i < gammaData.data.length; i += 4) {
+                gammaData.data[i] = Math.pow(data[i] / 255, currentGamma) * 255;     // Red
+                gammaData.data[i + 1] = Math.pow(data[i + 1] / 255, currentGamma) * 255; // Green
+                gammaData.data[i + 2] = Math.pow(data[i + 2] / 255, currentGamma) * 255; // Blue
+                // Alpha remains the same
+            }
+
+            // Display processed images
+            negativeCtx.putImageData(negativeData, 0, 0);
+            gammaCtx.putImageData(gammaData, 0, 0);
+
+            // Sembunyikan pesan preview
+            const previewMessage = document.getElementById('previewMessage');
+            if (previewMessage) {
+                previewMessage.style.display = 'none';
+            }
+            
+            // Tampilkan canvas negatif dan gamma
+            negativeCanvas.style.display = 'block';
+            gammaCanvas.style.display = 'block';
+
+            // Enable download buttons
+            downloadNegative.disabled = false;
+            downloadGamma.disabled = false;
+            
+            // Remove href="#" to prevent page scrolling to top
+            downloadNegative.removeAttribute('href');
+            downloadGamma.removeAttribute('href');
+        }
+
+        function downloadCanvas(canvas, type) {
+            try {
+                // Menggunakan teknik yang berbeda untuk download
+                const dataURL = canvas.toDataURL('image/png', 1.0);
+                
+                // Menggunakan Blob untuk performa yang lebih baik
+                const binaryData = atob(dataURL.split(',')[1]);
+                const array = [];
+                for (let i = 0; i < binaryData.length; i++) {
+                    array.push(binaryData.charCodeAt(i));
+                }
+                const blob = new Blob([new Uint8Array(array)], {type: 'image/png'});
+                
+                // Membuat URL untuk blob
+                const url = window.URL.createObjectURL(blob);
+                
+                // Menggunakan metode download yang berbeda
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `${type}_image_${Date.now()}.png`;
+                link.style.display = 'none';
+                
+                // Append, click, dan remove
+                document.body.appendChild(link);
+                link.click();
+                
+                // Pembersihan
+                setTimeout(function() {
+                    document.body.removeChild(link);
+                    window.URL.revokeObjectURL(url); // Penting untuk membebaskan memori
+                }, 100);
+                
+                // Menampilkan toast notification
+                showDownloadToast(type);
+                
+                return false;
+            } catch (error) {
+                console.error("Error during download:", error);
+                alert("Terjadi kesalahan saat mengunduh gambar. Silakan coba lagi.");
+            }
+        }
+        
+        // Fungsi untuk menampilkan toast notification saat download selesai
+        function showDownloadToast(type) {
+            try {
+                const toast = document.getElementById('downloadToast');
+                const toastMessage = toast.querySelector('.toast-message');
+                
+                // Update pesan sesuai jenis gambar
+                if (type === 'negative') {
+                    toastMessage.textContent = 'Gambar Negatif berhasil diunduh!';
+                } else if (type === 'gamma') {
+                    toastMessage.textContent = 'Gambar Gamma berhasil diunduh!';
+                } else {
+                    toastMessage.textContent = 'Gambar berhasil diunduh!';
+                }
+                
+                // Tampilkan toast
+                toast.classList.add('show');
+                
+                // Hapus class show setelah animasi selesai
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 2500);
+            } catch (error) {
+                console.error("Error showing toast:", error);
+            }
+        }
+
+        function resetAll() {
+            currentImage = null;
+            previewSection.style.display = 'none';
+            processBtn.disabled = true;
+            resetBtn.disabled = true;
+            downloadNegative.disabled = true;
+            downloadGamma.disabled = true;
+            fileInput.value = '';
+            
+            // Reset gamma to default
+            currentGamma = 1.0;
+            gammaSlider.value = 1.0;
+            gammaValue.textContent = '1.0';
+            gammaButtons.forEach(btn => btn.classList.remove('active'));
+            gammaButtons[1].classList.add('active'); // γ = 1.0
+        }
+    </script>
+</body>
+</html>
